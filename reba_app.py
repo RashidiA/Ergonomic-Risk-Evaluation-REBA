@@ -1,5 +1,4 @@
 import streamlit as st
-import streamlit.components.v1 as components
 
 st.set_page_config(page_title="Edge-AI REBA & Ergonomic Auditor", layout="wide")
 
@@ -715,4 +714,4 @@ html_code = f"""
 </html>
 """
 
-components.html(html_code, height=680)
+st.iframe(html_code, height=680)
