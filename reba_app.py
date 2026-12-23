@@ -753,4 +753,8 @@ html_code = f"""
 </html>
 """
 
-st.iframe(html_code, height=680)
+if hasattr(st, "iframe"):
+    st.iframe(html_code, height=680)          # Streamlit >= 1.56
+else:
+    import streamlit.components.v1 as components
+    components.html(html_code, height=680)    # older Streamlit
