@@ -444,13 +444,16 @@ html_code = f"""
       }}
       const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
       sel.innerHTML = '';
+      [['facing:user','🤳 Front camera (phone / laptop)'],['facing:environment','📸 Rear camera (phone)']].forEach(([v,t]) => {{
+        const o = document.createElement('option'); o.value = v; o.text = t; sel.appendChild(o);
+      }});
       devs.forEach((d, i) => {{
         const o = document.createElement('option');
         o.value = d.deviceId;
         o.text = '📷 ' + (d.label || ('Camera ' + (i + 1)));
         sel.appendChild(o);
       }});
-      if (devs.length) switchCamera(sel.value);
+      if (devs.length) {{ sel.value = 'facing:user'; switchCamera(sel.value); }}
       else sel.innerHTML = '<option value="">No camera found</option>';
     }}
 
@@ -458,9 +461,10 @@ html_code = f"""
       if (!deviceId) return;
       if (camStream) camStream.getTracks().forEach(t => t.stop());
       try {{
-        camStream = await navigator.mediaDevices.getUserMedia({{
-          video: {{ deviceId: {{ exact: deviceId }}, width: {{ ideal: 640 }}, height: {{ ideal: 480 }} }}
-        }});
+        const vc = {{ width: {{ ideal: 640 }}, height: {{ ideal: 480 }} }};
+        if (deviceId.startsWith('facing:')) vc.facingMode = {{ ideal: deviceId.split(':')[1] }};
+        else vc.deviceId = {{ exact: deviceId }};
+        camStream = await navigator.mediaDevices.getUserMedia({{ video: vc }});
       }} catch (e) {{
         alert('Cannot open this camera: ' + e.name + '. Close other apps using it (Zoom, Teams, Camera app) and press Refresh.');
         return;
