@@ -14,8 +14,7 @@ html_code = f"""
 <!DOCTYPE html>
 <html>
 <head>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"></script>
@@ -44,9 +43,9 @@ html_code = f"""
 
   <div class="controls">
     <select id="cameraSelect" class="select-cam" onchange="switchCamera(this.value)">
-      <option value="user">📷 Front Camera</option>
-      <option value="environment">📸 Rear Camera</option>
+      <option value="">Loading cameras...</option>
     </select>
+    <button id="refreshCam" class="btn-toggle" style="background:#6c757d" onclick="initCameras()">&#128260; Refresh</button>
     <button id="toggleBtn" class="btn-toggle" onclick="toggleAnalysis()">▶ Start Analysis</button>
     <button id="reportBtn" class="btn-report" onclick="downloadPdfReport()">📄 Download 3-Page PDF Report</button>
   </div>
@@ -430,18 +429,58 @@ html_code = f"""
     pose.setOptions({{ modelComplexity: 0, smoothLandmarks: true, minDetectionConfidence: 0.5 }});
     pose.onResults(onResults);
 
-    async function switchCamera(facingMode) {{
-      if (activeCameraInstance) await activeCameraInstance.stop();
-      if (videoElement.srcObject) videoElement.srcObject.getTracks().forEach(t => t.stop());
+    let camStream = null;
+    let loopRunning = false;
 
-      activeCameraInstance = new Camera(videoElement, {{
-        onFrame: async () => {{ await pose.send({{ image: videoElement }}); }},
-        width: 640, height: 480, facingMode: facingMode
+    async function initCameras() {{
+      const sel = document.getElementById('cameraSelect');
+      try {{
+        // ask permission first, otherwise device labels/ids are empty
+        const tmp = await navigator.mediaDevices.getUserMedia({{ video: true }});
+        tmp.getTracks().forEach(t => t.stop());
+      }} catch (e) {{
+        sel.innerHTML = '<option value="">Camera blocked: ' + (e.name || 'error') + '</option>';
+        return;
+      }}
+      const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+      sel.innerHTML = '';
+      devs.forEach((d, i) => {{
+        const o = document.createElement('option');
+        o.value = d.deviceId;
+        o.text = '\uD83D\uDCF7 ' + (d.label || ('Camera ' + (i + 1)));
+        sel.appendChild(o);
       }});
-      activeCameraInstance.start();
+      if (devs.length) switchCamera(sel.value);
+      else sel.innerHTML = '<option value="">No camera found</option>';
     }}
 
-    switchCamera('user');
+    async function switchCamera(deviceId) {{
+      if (!deviceId) return;
+      if (camStream) camStream.getTracks().forEach(t => t.stop());
+      try {{
+        camStream = await navigator.mediaDevices.getUserMedia({{
+          video: {{ deviceId: {{ exact: deviceId }}, width: {{ ideal: 640 }}, height: {{ ideal: 480 }} }}
+        }});
+      }} catch (e) {{
+        alert('Cannot open this camera: ' + e.name + '. Close other apps using it (Zoom, Teams, Camera app) and press Refresh.');
+        return;
+      }}
+      videoElement.srcObject = camStream;
+      await videoElement.play();
+      if (!loopRunning) {{
+        loopRunning = true;
+        const step = async () => {{
+          if (videoElement.readyState >= 2) {{
+            try {{ await pose.send({{ image: videoElement }}); }} catch (e) {{}}
+          }}
+          requestAnimationFrame(step);
+        }};
+        step();
+      }}
+    }}
+
+    initCameras();
+    navigator.mediaDevices.addEventListener && navigator.mediaDevices.addEventListener('devicechange', initCameras);
 
     function getPct(partKey, tierKey) {{
       if (totalFramesRecorded === 0) {{
