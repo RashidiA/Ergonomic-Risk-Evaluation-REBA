@@ -447,7 +447,7 @@ html_code = f"""
       devs.forEach((d, i) => {{
         const o = document.createElement('option');
         o.value = d.deviceId;
-        o.text = '\uD83D\uDCF7 ' + (d.label || ('Camera ' + (i + 1)));
+        o.text = '📷 ' + (d.label || ('Camera ' + (i + 1)));
         sel.appendChild(o);
       }});
       if (devs.length) switchCamera(sel.value);
